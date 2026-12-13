@@ -1,0 +1,710 @@
+% https://www.tablesgenerator.com
+
+\documentclass[12pt,oneside,a4paper]{report}
+
+\usepackage{zpd-styler}
+\usepackage{minted}
+\usepackage{multicol}
+
+\RequirePackage[ruled,vlined]{algorithm2e}
+
+\SetKwInput{KwData}{Dati}
+\SetKwInput{KwResult}{Rezultāts}
+\SetAlgoVlined
+\LinesNotNumbered
+
+
+\zpdsetup{
+  school = {А че)))))},
+  title = {Windows draiveru ievainojamību cēloņu izpēte un statiskās analīzes prototipa izstrāde},
+  authors = {},
+  city = {Daugavpils},
+  year = {2026}
+}
+\begin{document}
+\zpdmaketitle % title page
+
+
+% annotation
+\begin{zpdannotation}
+  Zinātniski pētnieciskā darba temats ir
+  ``Windows draiveru ievainojamību cēloņu izpēte un statiskās analīzes
+  prototipa izstrāde''.
+
+  \smallskip
+
+  Darba mērķis ir saprast, kāpēc Windows kodola draiveros rodas
+  ievainojamības, un izveidot prototipu, kas pēc statiskām pazīmēm var
+  norādīt uz potenciāli bīstamu funkcionalitāti. Darbā apskatīta
+  ievades/izvades vadība (IOCTL), piekļuves kontrole un jutīgu kodola
+  funkciju izmantošana. Praktiskajā daļā izveidots statiskās analīzes
+  prototips, kas analizē PE struktūru un x64 asm kodu.
+
+  \smallskip
+
+  Darbā izmantota literatūras analīze, draiveru statiskā analīze un
+  prototipa praktiska pārbaude. Prototips tika pārbaudīts ar vairākiem
+  zināmi ievainojamiem Windows draiveriem. Testos tas atrada jutīgas
+  kodola funkcijas un iespējamās saistības ar IOCTL kodiem. Rezultāti
+  rāda, ka šādu analīzi var izmantot sākotnējam riska novērtējumam,
+  bet IOCTL noteikšana vēl nav pietiekami precīza.
+
+  \zpdkeywords{
+    Windows draiveri, IOCTL, statiskā analīze, ievainojamības,
+    kiberdrošība
+  }
+\end{zpdannotation}
+
+  \bigskip
+  \bigskip
+
+% Эт я просто перевел. Я перечитал вроде норм. deepl рулит
+\begin{zpdabstract}
+  The topic of the research paper is
+
+  ``Research of Windows Driver Vulnerability Causes and Development of a
+  Static Analysis Prototype''.
+
+  \smallskip
+
+  The aim of this work is to examine why vulnerabilities appear in
+  Windows kernel drivers and to build a prototype that can detect
+  potentially dangerous features.
+
+  The paper focuses on input/output control (IOCTL), access control and
+  sensitive kernel functions. The practical part describes a static
+  analysis prototype that analyzes the PE structure and x64 assembly code.
+
+  \smallskip
+
+  The work uses literature review, static driver analysis and practical
+  testing of the prototype. It was tested on several known vulnerable
+  Windows drivers. During the tests it detected sensitive kernel functions
+  and possible links between them and IOCTL codes. This can be used as an
+  initial driver risk estimate, although IOCTL detection still needs to be
+  improved.
+
+  \zpdkeywords{
+    Windows drivers, IOCTL, static analysis, vulnerabilities,
+    cybersecurity
+  }
+\end{zpdabstract}
+
+
+\zpdtableofcontents % page of contents
+
+
+% 夢見てる？ なにも見てない？
+\begin{zpdintroduction}
+  Windows draiveri ir programmatūras komponenti, ar kuriem sistēma
+  strādā ar aparatūru un citām sistēmas daļām. Draiveri darbojas
+  kodola režīmā, tāpēc tiem ir daudz vairāk tiesību nekā parastai lietotāja
+  režīma programmai. Ja šādā draiverī ir kļūda vai pārāk vāja piekļuves
+  kontrole, sekas var ietekmēt visu sistēmu.
+
+  Lielāks risks parādās tad, ja lietotāja režīma programma caur IOCTL
+  var izsaukt privileģētas kodola operācijas. Draiverim ir
+  jāpārbauda gan ievaddati, gan piekļuves tiesības, gan pati pieprasītā
+  operācija. Ja kāda no šīm pārbaudēm ir nepietiekama, draivera funkcionalitāti
+  var izmantot darbībām, kurām lietotājam nevajadzētu būt pieejamām.
+  Šādus ievainojamus derīgi parakstītos draiveros izmanto arī
+  ļaunprogrammatūra.
+
+  Šādu draiveri var pārbaudīt ar statisko analīzi.
+  No PE faila var iegūt importētās kodola funkcijas, apskatīt ierīces objekta
+  izveidi un meklēt iespējamos IOCTL kodus. Pēc tam var pārbaudīt, vai šīs
+  pazīmes ir saistītas ar privileģētu funkcionalitāti. Viena pazīme vēl
+  nenozīmē, ka draiveris ir ievainojams, bet vairāku pazīmju kombinācija jau
+  dod pamatu tālākai pārbaudei.
+
+  \begin{zpdintrodata}
+    \zpdgoal{
+      izpētīt Windows kodola draiveru ievainojamību galvenos cēloņus un izstrādāt
+      statiskās analīzes prototipu, kas spēj noteikt potenciāli bīstamas draivera
+      pazīmes un novērtēt tā iespējamo drošības risku.
+    }
+
+    \begin{zpdtasks}
+      \item izpētīt Windows kodola režīma draiveru darbības principus un
+      lietotāja režīma programmu darbību ar tiem;
+
+      \item izpētīt raksturīgākos Windows draiveru ievainojamību cēloņus,
+      īpašu uzmanību pievēršot IOCTL apstrādei, piekļuves kontrolei un
+      privileģētu kodola funkciju izmantošanai;
+
+      \item izpētīt ievainojamu draiveru izmantošanu ļaunprogrammatūrā,
+      tostarp BYOVD uzbrukuma tehniku;
+
+      \item noteikt statiskās pazīmes, kas var liecināt par potenciāli
+      bīstamu draivera funkcionalitāti;
+
+      \item izstrādāt prototipu, kas analizē draivera PE struktūru un x64
+      mašīnkodu, nosaka jutīgas kodola funkcijas un iespējamos IOCTL kodus;
+
+      \item eksperimentāli pārbaudīt izstrādāto prototipu ar zināmi
+      ievainojamiem Windows draiveriem un analizēt iegūtos rezultātus.
+    \end{zpdtasks}
+
+    \zpdquestion{
+      Kā, analizējot Windows draivera statiskās pazīmes, iespējams noteikt
+      potenciāli bīstamu funkcionalitāti un novērtēt draivera radīto drošības risku?
+    }
+
+    \zpdhypothesis{
+      Windows draiveros potenciāli bīstamu funkcionalitāti var noteikt pēc
+      statiskām pazīmēm. Ja vienlaikus tiek atrasti, piemēram, IOCTL kodi,
+      jutīgas kodola funkcijas un nepietiekama piekļuves kontrole, draivera
+      iespējamo drošības risku var novērtēt precīzāk.
+    }
+
+    \zpdmethods{
+      zinātniskās un tehniskās literatūras analīze, zināmu Windows draiveru
+      ievainojamību analīze, programmatūras statiskā analīze, PE struktūras un
+      x64 koda analīze, prototipa izstrāde un testēšana.
+    }
+
+  \end{zpdintrodata}
+
+\end{zpdintroduction}
+
+
+\begin{zpdsection}{Windows draiveru ievainojamības}
+  \begin{zpdsubsection}{Windows draiveru darbības principi}
+    Windows programmas var darboties lietotāja režīmā
+    (angl.\ \textit{user mode}) vai kodola režīmā (angl.\ \textit{kernel mode}).
+    Lietotāja režīmā piekļuve sistēmas resursiem ir ierobežota. Kodola režīma
+    draiverim ir pieejama fiziskā atmiņa, aparatūra un citas privileģētas
+    funkcijas. Tāpēc kļūda šādā draiverī var ietekmēt ne tikai pašu programmu,
+    bet visu operētājsistēmu.
+
+    Lai lietotāja režīma programma varētu sazināties ar draiveri, tā atver
+    draivera izveidoto ierīces objektu. To var izdarīt ar Windows API funkciju
+    \texttt{CreateFileW} \zpdref{ms-createfile}{Microsoft, 2023}. Ja izsaukums
+    ir veiksmīgs, programma saņem ierīces deskriptoru
+    (angl. \textit{handle}).
+
+    Tālāk programma var sūtīt draiverim ievades/izvades vadības
+    pieprasījumus \\ (angļu val. \textit{Input/Output Control},
+    turpmāk -- IOCTL). Tam tiek izmantota funkcija
+    \\ \texttt{DeviceIoControl} \zpdref{ms-deviceiocontrol}{Microsoft, 2022}.
+    Vienkāršoti tas izskatās šādi:
+
+    \begin{algorithm}[h]
+      \caption{Lietotāja režīma programmas komunikācija ar draiveri}
+
+      \SetKwFunction{DriverRequest}{DriverRequest}
+      \SetKwProg{Fn}{Funkcija}{}{end}
+
+      \KwData{
+        ierīces nosaukums $N$, IOCTL kods $C$, ievaddati $D$
+      }
+      \KwResult{
+        draivera atbilde $R$ vai kļūda
+      }
+      \Fn{\DriverRequest{$N,C,D$}}{
+        $H \gets \texttt{CreateFileW}(N)$\;
+        \If{$H$ nav derīgs}{
+          \KwRet kļūda\;
+        }
+
+        $R \gets \texttt{DeviceIoControl}(H,C,D)$\;
+        \If{$R$ norāda uz kļūdu}{
+          aizvērt $H$\;
+          \KwRet kļūda\;
+        }
+
+        aizvērt $H$\;
+        \KwRet $R$\;
+      }
+    \end{algorithm}
+
+    Kad programma izsauc \texttt{DeviceIoControl}, tiek
+    izveidots \texttt{IRP\_MJ\_DEVICE\_CONTROL} un nodod to
+    draiverim. Draiveris nolasa IOCTL kodu, pēc tā izvēlas vajadzīgo operāciju,
+    apstrādā datus un atgriež rezultātu programmai.
+
+    Tātad komunikācijas secība ir šāda:
+    \begin{center}
+      \texttt{CreateFileW} $\rightarrow$
+      \texttt{handle} $\rightarrow$
+      \texttt{DeviceIoControl} $\rightarrow$
+      \texttt{IOCTL} $\rightarrow$
+      \texttt{draiveris}.
+    \end{center}
+
+    Šeit arī parādās galvenā drošības problēma: lietotāja režīma programma
+    caur šo nonāk līdz kodola režīma kodam. Tāpēc draiverim ir
+    jāpārbauda saņemtie dati un piekļuves tiesības. Ja pārbaudes
+    nav pietiekamas, šī pati komunikācija var kļūt par ievainojamību.
+  \end{zpdsubsection} 
+
+  \clearpage
+
+  \begin{zpdsubsection}{IOCTL un piekļuves kontroles ievainojamības}
+    Ar IOCTL (angl.\ \textit{Input/Output Control}) lietotāja režīma
+    programma pasaka draiverim, kādu operāciju vajag izpildīt. Problēma ir
+    tajā, ka draiveris šo operāciju izpilda kodola režīmā. Ja komanda
+    netiek normāli pārbaudīts vai piekļuve ierīcei ir pārāk plaša, parasts
+    process var izraisīt privileģētu darbību. Piemēram, nolasīt fizisko atmiņu.
+
+    To, kurš vispār drīkst atvērt draivera ierīces objektu, nosaka
+    piekļuves kontroles saraksts (angl.\ \textit{Access Control List},
+    turpmāk -- ACL). Windows draiveros šīs tiesības apraksta ar
+    drošības deskriptora definēšanas valodu
+    (angl. \textit{Security Descriptor Definition Language}, turpmāk -- SDDL).
+    SDDL var norādīt INF failā vai izmantot kopā ar
+    \texttt{IoCreateDeviceSecure} \zpdref{ms-sddl}{Microsoft, 2025}.
+
+    Vienkāršots piemērs ar noteiktām piekļuves tiesībām:
+
+    \begin{algorithm}[h]
+      \caption{Ierīces objekta izveide ar SDDL}
+
+      \SetKwFunction{CreateSecureDevice}{CreateSecureDevice}
+      \SetKwProg{Fn}{Funkcija}{}{end}
+
+      \KwData{
+        draivera objekts $D$, ierīces nosaukums $N$, SDDL virkne $S$
+      }
+      \KwResult{
+        ierīces objekts $O$ vai kļūda
+      }
+
+      \Fn{\CreateSecureDevice{$D,N,S$}}{
+        $status \gets \texttt{IoCreateDeviceSecure}(D,N,S,O)$\;
+
+        \If{$status \neq \texttt{STATUS\_SUCCESS}$}{
+          \KwRet $status$\;
+        }
+
+        \KwRet $O$\;
+      }
+    \end{algorithm}
+
+    SDDL virknē ir norādīts, kuri konti drīkst piekļūt ierīcei. Piemēram,
+
+    \begin{center}
+      \texttt{D:P(A;;GA;;;SY)(A;;GR;;;WD)}
+    \end{center}
+
+    šajā piemērā \texttt{SYSTEM} kontam ir pilna piekļuve, bet visiem
+    lietotājiem ir tikai lasīšanas tiesības
+    \zpdref{ms-security-model}{Microsoft, 2024}.
+
+    Piekļuves prasības ir arī pašā IOCTL kodā. Ja jutīgai operācijai ir
+    izmantots \texttt{ANY\_ACCESS}, šo pieprasījumu var nosūtīt arī
+    process, kuram šai funkcijai nevajadzētu būt pieejamai. 
+
+    Tātad jāskatās uz abām lietām: kam ir pieeja ierīces objektam un ko
+    draiveris dara ar pašu IOCTL pieprasījumu. Kļūda jebkurā no šīm vietām
+    var dot lietotāja režīma procesam pieeju darbībai, kas faktiski tiek
+    izpildīta ar kodola režīma privilēģijām.
+  \end{zpdsubsection}
+
+  \clearpage
+
+  \begin{zpdsubsection}{Privileģētu operāciju ievainojamības un to izmantošana praksē}
+    Kā piemēru apskatīsim zināmu ievainojamu x64 Windows draiveri
+    \texttt{DCRCVDrv.sys}. Caur to lietotāja režīma programma var panākt,
+    ka izvēlēts process tiek pārtraukts no kodola režīma. Draivera SHA-256
+    kontrolsumma ir:
+    \begin{center}
+      \texttt{87e8d39db624f37d3e77aedf487a2dfd197f71a4730ea74f4e7a4341deaec2ff}.
+    \end{center}
+
+    Draiveris izveido ierīces objektu ar simbolisko saiti
+    \begin{center}
+      \texttt{\textbackslash\textbackslash.\textbackslash DCRCVDRV\_U},
+    \end{center}
+    kuru lietotāja režīma programma var atvērt un pēc tam sūtīt draiverim
+    IOCTL pieprasījumus.  
+
+    Šeit interesē IOCTL \texttt{0x2205C0}. Lietotāja režīma programma
+    šajā pieprasījumā norāda procesa identifikatoru
+    (angl.\ \textit{Process Identifier}, turpmāk -- PID). Draiveris pēc šī
+    PID piekļūst izvēlētajam procesam un kodola režīmā izsauc
+    \texttt{ZwTerminateProcess}, kas šo procesu pārtrauc
+    \zpdref{ms-zwterminateprocess}{Microsoft, 2023}.
+
+    Vienkāršoti šī IOCTL loģika izskatās šādi:
+
+    \begin{algorithm}[h]
+      \caption{IOCTL \texttt{0x2205C0} darbības vienkāršota loģika}
+
+      \SetKwFunction{IOCTLHandler}{IOCTL\_Handler}
+      \SetKwProg{Fn}{Funkcija}{}{end}
+
+      \KwData{
+        IOCTL kods $C$, procesa identifikators $PID$
+      }
+      \KwResult{
+        operācijas statuss
+      }
+
+      \Fn{\IOCTLHandler{$C,PID$}}{
+        \If{$C \neq \texttt{0x2205C0}$}{
+          \KwRet neatbalstīts pieprasījums\;
+        }
+
+        $H \gets$ iegūt procesa deskriptoru pēc $PID$\;
+        \If{$H$ nav derīgs}{
+          \KwRet kļūda\;
+        }
+
+        $\texttt{ZwTerminateProcess}(H)$\;
+
+        \KwRet veiksmīgi\;
+      }
+    \end{algorithm}
+
+    Problēma ir diezgan tieša: PID izvēlas lietotāja režīma programma,
+    bet procesu pārtrauc draiveris ar kodola režīma privilēģijām. Sanāk, ka
+    lietotāja programma netieši tiek līdz privileģētai kodola funkcijai un
+    pati izvēlas, pret kuru procesu tā tiks izmantota. Draiveris ierīces
+    objekta izveidē arī neizmanto SDDL un nenosaka papildu ACL ierobežojumus
+    šai funkcionalitātei. Ja programma var atvērt draivera ierīces objektu,
+    tā var nosūtīt IOCTL \texttt{0x2205C0} un izmantot šo procesa
+    pārtraukšanas funkciju.
+  \end{zpdsubsection}
+
+  \clearpage
+
+  \begin{zpdsubsection}{Ievainojamā draivera izmantošana ļaunprogrammatūrā}
+    \texttt{DCRCVDrv.sys} nav tikai teorētisks piemērs:\\
+    2026. gadā drošības pētnieki aprakstīja ļaunprogrammatūras ielādētāju
+    \texttt{Cruciferra} \zpdref{esentire-cruciferra}{eSentire Threat Response Unit, 2026},
+    kas izmanto šo draiveri, lai pārtrauktu pretvīrusu un EDR procesu darbību.
+
+    Šo pieeju sauc par BYOVD
+    (angl. \textit{Bring Your Own Vulnerable Driver}). Ideja ir vienkārša:
+    ļaunprogrammatūra ielādē sistēmā jau esošu ievainojamu draiveri un pēc
+    tam izmanto tā kodola režīma funkcijas savām darbībām.
+
+    \texttt{Cruciferra} gadījumā \texttt{DCRCVDrv.sys} tika saglabāts
+    direktorijā
+
+    \begin{center}
+      \texttt{C:\textbackslash Windows\textbackslash Temp\textbackslash DCRCVDrv.sys}
+    \end{center}
+
+    un pēc tam reģistrēts sistēmā kā kodola draivera. 
+    Kad draiveris bija ielādēts, \texttt{Cruciferra} ar \texttt{CreateFileW} atvēra tā
+    ierīces objektu.
+  
+    Pēc tam ļaunprogrammatūra atrada aizsardzības programmu procesu PID\\
+    un katram izvēlētajam procesam ar \texttt{DeviceIoControl} nosūtīja
+    IOCTL \texttt{0x2205C0}. Draiveris saņēma PID un ar
+    \texttt{ZwTerminateProcess} pārtrauca attiecīgā procesa darbību.
+
+    Vienkāršoti darbību secība ir šāda:
+
+    \begin{center}
+      \texttt{Cruciferra}\\
+      $\downarrow$\\
+      \texttt{DCRCVDrv.sys ielāde}\\
+      $\downarrow$\\
+      \texttt{CreateFileW}\\
+      $\downarrow$\\
+      \texttt{\textbackslash\textbackslash.\textbackslash DCRCVDRV\_U}\\
+      $\downarrow$\\
+      \texttt{DeviceIoControl(0x2205C0, PID)}\\
+      $\downarrow$\\
+      \texttt{ZwTerminateProcess}\\
+      $\downarrow$\\
+      \texttt{AV / EDR procesa pārtraukšana}
+    \end{center}
+
+    Pēc eSentire pētījuma datiem \texttt{Cruciferra} bija paredzēta līdz
+    145 dažādu AV un EDR procesu pārtraukšanai. Rezultātā aizsardzības
+    programmas tiek izslēgtas pirms nākamo ļaunprātīgo komponentu izpildes. 
+
+    Tieši šādu gadījumu dēļ ir jēga draiveri pārbaudīt statiski vēl pirms
+    tā ielādes. Nākamajā nodaļā tiek apskatīts prototips, kas mēģina atrast
+    šādas pazīmes automātiski.
+  \end{zpdsubsection}
+\end{zpdsection}
+
+\begin{zpdsection}{Draiveru analīze un aizsardzības prototips}
+  \begin{zpdsubsection}{Draiveru statiskā analīze}
+    Statiskās analīzes priekšrocība ir tāda, ka draiveri nav jāstarte. 
+    Var uzreiz apskatīt importētās kodola funkcijas, iespējamos
+    IOCTL kodus, ierīces izveides veidu un to, vai lietotāja dati nonāk līdz
+    privileģētām operācijām.
+
+    Vienas funkcijas imports vēl neko nepierāda. Piemēram,
+    \texttt{ZwTerminateProcess} draivera var būt
+    pilnīgi normāla funkcionalitāte. Daudz svarīgāk ir saprast, vai līdz tai
+    var nonākt caur lietotāja režīmam pieejamu IOCTL.
+
+    Lai rezultātu būtu vienkāršāk salīdzināt, prototips izmanto riska
+    skaitītāju n punktos. Punkti tiek pievienoti tad, ja
+    analizators atrod bīstamas pazīmes vai vairāku pazīmju saistību.
+
+    \begin{algorithm}[h]
+      \caption{Draivera riska novērtēšana pēc statiskajām pazīmēm}
+
+      \SetKwFunction{CalculateRisk}{CalculateRisk}
+      \SetKwProg{Fn}{Funkcija}{}{end}
+
+      \KwData{draivera statiskās analīzes rezultāti $D$}
+      \KwResult{riska vērtējums $R$}
+
+      \Fn{\CalculateRisk{$D$}}{
+        $R \gets 0$\;
+
+        \If{\texttt{IoCreateDevice} ir atrasts, bet SDDL nav atrasti}{
+          $R \gets R + n(koeficients_1)$\;
+        }
+        \If{atrasta jutīga kodola funkcija}{
+          $R \gets R + n(koeficients_2)$\;
+        }
+        \If{vienā funkcijā atrasts IOCTL kandidāts un jutīgas funkcijas izsaukums}{
+          $R \gets R + n(koeficients_3)$\;
+        }
+        \If{atrasta šāda saistība un draiverī nav autorizācijas funkciju}{
+          $R \gets R + n(koeficients_4)$\;
+        }
+
+        \KwRet $R$\;
+      }
+    \end{algorithm}
+
+    Riska vērtējums tiek sadalīts četros līmeņos:
+
+    \begin{center}
+      \begin{tabular}{|c|c|}
+        \hline
+        Punkti & Riska līmenis \\
+        \hline
+        0--24 & zems \\
+        25--49 & vidējs \\
+        50--80 & augsts \\
+        80+ & kritisks \\
+        \hline
+      \end{tabular}
+    \end{center}
+
+    Ja paskatāmies uz \texttt{DCRCVDrv.sys}, analizators atrod
+    \texttt{IoCreateDevice} bez atsevišķi definētas SDDL, IOCTL
+    \texttt{0x2205C0}, \texttt{ZwTerminateProcess} izsaukumu.
+    Atsevišķi šīs pazīmes vēl nav pietiekamas, bet kopā tās
+    atbilst kritiskam riska līmenim.
+
+  \end{zpdsubsection}
+
+  % Am I dreaming? Am I seeing nothing? My words are useless even if I speak
+  \clearpage
+
+  \begin{zpdsubsection}{IOCTL apstrādātāju statiskā analīze}
+    Lai sasaistītu IOCTL ar kodola funkciju izsaukumiem, prototips ar
+    \texttt{Capstone} disasemblē draivera mašīnkodu. No PE faila tas
+    iegūst funkciju robežas un importa adrešu tabulu
+    (angl.\ \textit{Import Address Table}, turpmāk -- IAT). Pēc instrukcijas
+    adreses analizators nosaka, kurai funkcijai konkrētā instrukcija pieder.
+
+    IOCTL apstrādātājā pieprasījuma kodu bieži salīdzina ar konstanti.
+    Piemēram,
+
+    \begin{center}
+      \texttt{cmp edx, 0x2205C0}\\
+      \texttt{jne return}
+    \end{center}
+
+    var būt kompilēts variants nosacījumam
+    \texttt{IoControlCode == 0x2205C0}. Protams, ne vienmēr būs tieši
+    \texttt{cmp}. Kompilators var izmantot arī \texttt{mov} vai
+    \texttt{sub}, tāpēc prototips meklē skaitliskas konstantes arī šajās
+    instrukcijās un piesaista tās funkcijai, kurā tās tika atrastas.
+
+    Nākamais solis ir \texttt{call} un \texttt{jmp} instrukcijas.
+    Draiveros importēta funkcija bieži tiek izsaukta caur IAT ar RIP relatīvu
+    adresāciju, piemēram:
+
+    \begin{center}
+      \texttt{call qword ptr [rip + offset]}
+    \end{center}
+
+    No RIP relatīvās adreses analizators aprēķina IAT ieraksta adresi un
+    pēc tā iegūst importētās funkcijas nosaukumu. Tas var būt, piemēram,
+    \texttt{ZwTerminateProcess}, \texttt{MmCopyMemory} vai
+    \texttt{MmMapIoSpace}.
+
+    Ja to saliek vienā algoritmā, sanāk šādi:
+    \begin{algorithm}[h]
+      \caption{IOCTL un jutīgu funkciju sasaistīšana}
+
+      \KwData{draivera instrukcijas $C$, funkciju robežas $F$, IAT $I$}
+      \KwResult{atrastās IOCTL un funkciju saistības}
+
+      \ForEach{instrukcija $X$ kodā $C$}{
+        $f \gets$ noteikt funkciju pēc $X$ adreses\;
+
+        \If{$X$ ir \texttt{cmp}, \texttt{mov} vai \texttt{sub}}{
+          \If{$X$ satur skaitlisku konstanti}{
+            saglabāt konstanti kā IOCTL kandidātu funkcijai $f$\;
+          }
+        }
+
+        \If{$X$ ir \texttt{call} vai \texttt{jmp}}{
+          $N \gets$ noteikt izsaukto funkciju pēc RIP un IAT\;
+
+          \If{$N$ ir jutīga kodola funkcija}{
+            saglabāt $N$ funkcijai $f$\;
+          }
+        }
+      }
+
+      \ForEach{funkcija $f$}{
+        \If{$f$ satur IOCTL kandidātu un jutīgas funkcijas izsaukumu}{
+          saglabāt šo saistību riska novērtēšanai\;
+        }
+      }
+
+    \end{algorithm}
+
+    Ja vienā funkcijā ir gan IOCTL kandidāts, gan jutīgas kodola funkcijas
+    izsaukums, prototips tos sasaista un palielina draivera riska vērtējumu.
+    Metode ir heiristiska, tāpēc netieši izsaukumi, piemēram, % о великий deepl
+    \texttt{call rax}, un dinamiski aprēķināti IOCTL kodi pašreizējā
+    versijā var palikt neatpazīti.
+
+  \end{zpdsubsection}
+
+\begin{zpdsubsection}{Prototipa testēšana un rezultātu analīze}
+
+  Prototips tika pārbaudīts ar zināmi ievainojamiem draiveriem: \\
+  \texttt{DCRCVDrv.sys}, \texttt{cpqsysio64.sys} un
+  \texttt{ADRMDRVSYS.sys}. Informācija par šiem draiveriem tika ņemta no
+  LOLDrivers datubāzes \zpdref{loldrivers}{LOLDrivers, b.g.}.
+
+  \texttt{DCRCVDrv.sys} gadījumā analizators atrada
+  \texttt{ZwTerminateProcess}, \texttt{ZwOpenProcess} un citas jutīgas
+  funkcijas. SDDL un \texttt{IoCreateDeviceSecure} netika atrasti.
+  Aprēķinātais riska vērtējums bija 251 punkts.
+
+  \texttt{cpqsysio64.sys} analizators atrada
+  \texttt{MmMapIoSpace}, \texttt{MmGetPhysicalAddress},\\
+  \texttt{ZwOpenSection} un \texttt{ZwMapViewOfSection}.
+  Šim draiverim riska vērtējums bija 97 punkti.
+
+  \texttt{ADRMDRVSYS.sys} gadījumā tika atrasta
+  \texttt{MmMapIoSpace}. Arī šeit SDDL un\\
+  \texttt{IoCreateDeviceSecure} netika atrasti.
+  Aprēķinātais riska vērtējums bija 98 punkti.
+
+  \begin{center}
+    \begin{tabular}{|l|c|}
+      \hline
+      Draiveris & Riska punkti \\
+      \hline
+      \texttt{DCRCVDrv.sys} & 251 \\
+      \texttt{cpqsysio64.sys} & 97 \\
+      \texttt{ADRMDRVSYS.sys} & 98 \\
+      \hline
+    \end{tabular}
+  \end{center}
+
+  No šiem testiem var redzēt, ka prototips atrod jutīgas funkcijas
+  ievainojamos draiveros. Vājākā vieta pašlaik ir IOCTL noteikšana, tāpēc
+  riska punktus nevar uztvert kā pierādījumu ievainojamībai. Tie vairāk
+  parāda, kuru draiveri būtu vērts pārbaudīt dziļāk.
+
+\end{zpdsubsection}
+
+
+\end{zpdsection}
+
+
+\begin{zpdconclusions}
+  Darbā tika apskatīts, kā Windows draiveros rodas ievainojamības un kāda
+  loma tajās ir IOCTL komandas, piekļuves tiesībām un jutīgu kodola
+  funkciju izmantošanai.
+
+  Praktiskajā daļā tika izveidots statiskās analīzes prototips. Tas meklē
+  jutīgas kodola funkcijas, iespējamos IOCTL kodus un mēģina saprast, vai
+  tie atrodas vienā funkcijā. Testos ar zināmi ievainojamiem draiveriem
+  šī pieeja atrada pazīmes, pēc kurām draiveri var atlasīt tālākai
+  pārbaudei.
+
+  Prototipam vēl ir ierobežojumi, īpaši IOCTL un IAT noteikšanā. Tāpēc
+  riska vērtējums nav gatava informacija par draiveri, bet signāls, ka to
+  vajag apskatīt rūpīgāk. Nākamais uzlabojums būtu precīzāka instrukciju
+  un datu plūsmas izsekošana.
+\end{zpdconclusions}
+
+% こんな時間に 私はいるの？
+\input{code.tex}
+
+
+\begin{zpdreferences}
+
+  \begin{zpdsource}{ms-createfile}
+    Microsoft. (2023).
+    \textit{CreateFileW function (fileapi.h)} [tiešsaiste].
+    Microsoft Learn.
+    Pieejams:
+    \url{https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-createfilew}
+    [skatīts 02.09.2026.].
+  \end{zpdsource}
+
+  \begin{zpdsource}{ms-deviceiocontrol}
+    Microsoft. (2022).
+    \textit{DeviceIoControl function (ioapiset.h)} [tiešsaiste].
+    Microsoft Learn.
+    Pieejams:
+    \url{https://learn.microsoft.com/en-us/windows/win32/api/ioapiset/nf-ioapiset-deviceiocontrol}
+    [skatīts 02.09.2026.].
+  \end{zpdsource}
+
+  \begin{zpdsource}{ms-zwterminateprocess}
+    Microsoft. (2023).
+    \textit{ZwTerminateProcess function (ntddk.h)} [tiešsaiste].
+    Microsoft Learn.
+    Pieejams:
+    \url{https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/ntddk/nf-ntddk-zwterminateprocess}
+    [skatīts 02.09.2026.].
+  \end{zpdsource}
+
+  \begin{zpdsource}{ms-sddl}
+    Microsoft. (2025).
+    \textit{SDDL for Device Objects} [tiešsaiste].
+    Microsoft Learn.
+    Pieejams:
+    \url{https://learn.microsoft.com/en-us/windows-hardware/drivers/kernel/sddl-for-device-objects}
+    [skatīts 02.09.2026.].
+  \end{zpdsource}
+
+  \begin{zpdsource}{ms-security-model}
+    Microsoft. (2024).
+    \textit{Windows Security Model for Driver Developers} [tiešsaiste].
+    Microsoft Learn.
+    Pieejams:
+    \url{https://learn.microsoft.com/en-us/windows-hardware/drivers/driversecurity/windows-security-model}
+    [skatīts 02.09.2026.].
+  \end{zpdsource}
+
+  \begin{zpdsource}{esentire-cruciferra}
+    eSentire Threat Response Unit. (2026).
+    \textit{Malware-as-a-Service Cocktail: ErrTraffic and Cruciferra --
+    Killing Your EDR Since 2025} [tiešsaiste].
+    eSentire.
+    Pieejams:
+    \url{https://www.esentire.com/blog/malware-as-a-service-cocktail-errtraffic-and-cruciferra-killing-your-edr-since-2025}
+    [skatīts 02.09.2026.].
+  \end{zpdsource}
+
+  \begin{zpdsource}{loldrivers}
+    LOLDrivers. (b.g.).
+    \textit{Living Off The Land Drivers} [tiešsaiste].
+    LOLDrivers.
+    Pieejams:
+    \url{https://www.loldrivers.io/}
+    [skatīts 02.09.2026.].
+  \end{zpdsource}
+
+\end{zpdreferences}
+
+
+\end{document}
+
+% もし変われるのなら 白になる...
