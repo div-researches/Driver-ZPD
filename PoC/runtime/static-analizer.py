@@ -38,7 +38,6 @@ AUTH = {
 def imports(pe):
     names, iat = set(), {}
 
-    # опять таки вронг ибо мальварь может резольвить по хешам.
     # @ref: https://www.ired.team/offensive-security/defense-evasion/windows-api-hashing-in-malware
     # todo: fix this check to be more accurate
     for dll in getattr(pe, "DIRECTORY_ENTRY_IMPORT", []):
@@ -123,7 +122,7 @@ def resolve(insn, iat):
 
 
 #@ref: https://learn.microsoft.com/ru-ru/windows/win32/api/winnt/ns-winnt-image_section_header
-IMAGE_SCN_MEM_EXECUTE = 0x20000000  # опять таки не лучшее решение, но пока что пойдет...
+IMAGE_SCN_MEM_EXECUTE = 0x20000000  
 
 
 def scan(pe, iat):
@@ -152,12 +151,9 @@ def scan(pe, iat):
                     "calls": set(),
                 })
 
-            # чотко, на самом деле эт нейм асм инструкции
             if insn.mnemonic in {"cmp", "mov", "sub"}:
                 for op in insn.operands:
                     if op.type != X86_OP_IMM:
-                        # на самом то деле литерли вронг чек.
-                        # потому-что существуют лигитимные драйвера которые делают:
                         #   mov rax, 0x222000
                         #   add rax, 4
                         # todo: fix this check to be more accurate
